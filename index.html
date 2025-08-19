@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Secure Text & CSV Tool</title>
+  <style>
+    /* Keep all your CSS exactly the same as before */
+  </style>
+</head>
+<body data-theme="light">
+  <div class="container">
+    <label class="theme-switch">
+      <div class="switch">
+        <input type="checkbox" onchange="toggleTheme()">
+        <span class="slider"></span>
+      </div>
+    </label>
+
+    <h1><span>🔒</span>Secure Text & CSV</h1>
+
+    <div class="input-group">
+      <label for="message">📝 Text:</label>
+      <textarea id="message" rows="4" placeholder="Enter your text here..."></textarea>
+    </div>
+
+    <div class="input-group">
+      <label for="file">📁 Upload CSV:</label>
+      <input type="file" id="file" accept=".csv">
+    </div>
+
+    <div class="input-group">
+      <label for="password">🔑 Password:</label>
+      <input type="password" id="password" placeholder="Enter your secret password">
+    </div>
+
+    <div class="button-group">
+      <button onclick="handleText('encrypt')">🔒 Encrypt Text</button>
+      <button onclick="handleText('decrypt')">🔓 Decrypt Text</button>
+      <button onclick="handleFile('encrypt')">📤 Encrypt CSV</button>
+      <button onclick="handleFile('decrypt')">📥 Decrypt CSV</button>
+    </div>
+
+    <div class="input-group">
+      <label>💡 Result:</label>
+      <div id="result"></div>
+    </div>
+
+    <div class="security-note">
+      <strong>🔐 Security Tips:</strong>
+      <ul>
+        <li>Use strong passwords with mix of characters</li>
+        <li>Never reuse passwords</li>
+        <li>All processing happens securely via Worker</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    // Theme toggle
+    function toggleTheme() {
+      const body = document.body;
+      const theme = body.getAttribute('data-theme');
+      body.setAttribute('data-theme', theme === 'dark' ? 'light' : 'dark');
+    }
+
+    function showError(message) {
+      const result = document.getElementById('result');
+      result.style.color = 'var(--error)';
+      result.textContent = message;
+    }
+
+    function showSuccess(message) {
+      const result = document.getElementById('result');
+      result.style.color = 'var(--success)';
+      result.textContent = message;
+    }
+
+    async function handleText(mode) {
+      const text = document.getElementById("message").value;
+      const password = document.getElementById("password").value;
+
+      if (!password) return showError("Password required");
+
+      try {
+        const res = await fetch(`/api/text`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, password, mode })
+        });
+        const data = await res.json();
+        if (data.error) showError(data.error);
+        else showSuccess(data.result);
+      } catch (err) {
+        showError("Request failed: " + err.message);
+      }
+    }
+
+    async function handleFile(mode) {
+      const fileInput = document.getElementById('file');
+      const password = document.getElementById('password').value;
+      const file = fileInput.files[0];
+      if (!file) return showError("Please select a CSV file");
+
+      const text = await file.text();
+      try {
+        const res = await fetch(`/api/file`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data: text, password, mode, filename: file.name })
+        });
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = (mode === "encrypt" ? "encrypted_" : "decrypted_") + file.name;
+        a.click();
+        URL.revokeObjectURL(url);
+        showSuccess(`File ${mode}ed successfully`);
+      } catch (err) {
+        showError("File request failed: " + err.message);
+      }
+    }
+  </script>
+</body>
+</html>
